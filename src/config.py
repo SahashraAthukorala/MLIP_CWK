@@ -67,10 +67,10 @@ DROP_COLUMNS = {
     "train_class": "one value only ('Azuma'), no information",
     "train_amplitude_record": "different on every row and r = 0.00 with the target: random noise",
     "year": "only 2023 and 2024; any future year would be a value the model has never seen",
-    "temp_min": "r > 0.99 with temp (redundant); used only for the cleaning fix in Q1.5",
-    "temp_max": "r > 0.99 with temp (redundant); used only for the cleaning fix in Q1.5",
+    "temp_min": "r > 0.99 with temp (redundant)",
+    "temp_max": "r > 0.99 with temp (redundant)",
     "feels_like": "r = 0.99 with temp (redundant)",
-    "on_train_forecast": "r = 0.98 with on_train_bookings; its useful part is kept in load_ratio",
+    "on_train_forecast": "r = 0.98 with on_train_bookings",
     "off_train_forecast": "r = 0.97 with off_train_bookings (redundant)",
 }
 
@@ -88,7 +88,8 @@ CATEGORICAL_FEATURES = [
 ]
 
 
-# Q4.2 / Q4.4 Candidate models and their GridSearchCV search spaces
+# Q4.2
+# Q4.4 Candidate models and their GridSearchCV search spaces
 # "model__" = the parameter belongs to the "model" step of the pipeline
 
 PARAM_GRIDS = {
@@ -105,10 +106,11 @@ PARAM_GRIDS = {
     },
 }
 
-# Q5.1 / Q5.2  Metrics computed in every cross-validation fold
+# Q5.1 
+# Q5.2  Metrics computed in every cross-validation fold
 
 CV_SCORING = {
-    "pr_auc": "average_precision",   # main metric: precision-recall AUC, suited to 14.6% positives
+    "pr_auc": "average_precision",   # main metric: precision-recall AUC
     "roc_auc": "roc_auc",
     "recall": "recall",
     "precision": "precision",
@@ -130,7 +132,8 @@ IMPORTANCE_SAMPLE_ROWS = 5000
 IMPORTANCE_REPEATS = 3
 
 
-# Q1.1 / Q5.5 Business cost assumptions used to choose the decision threshold
+# Q1.1
+# Q5.5 Business cost assumptions used to choose the decision threshold
 # The brief states each delay minute costs ~GBP 250. We Assume an incident that is
 # missed causes ~10 minutes of delay (GBP 2,500), while a false alarm costs one
 # proactive staff intervention, valued at ~1 delay minute (GBP 250).
