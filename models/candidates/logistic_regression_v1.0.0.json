@@ -1,0 +1,52 @@
+{
+  "model_name": "logistic_regression",
+  "model_version": "1.0.0",
+  "created_utc": "2026-12-06T19:40:04+00:00",
+  "python": "3.15.2",
+  "sklearn": "1.9.1",
+  "best_params": {
+    "C": 0.1
+  },
+  "cv_metrics": {
+    "cv_pr_auc_mean": 0.32709408414319047,
+    "cv_pr_auc_std": 0.006762778933427995,
+    "cv_roc_auc_mean": 0.7213351303312006,
+    "cv_roc_auc_std": 0.002804631973683672,
+    "cv_recall_mean": 0.6495295124037639,
+    "cv_recall_std": 0.007749099639105742,
+    "cv_precision_mean": 0.2519978941369165,
+    "cv_precision_std": 0.002768849941273247,
+    "cv_f1_mean": 0.36311180257909575,
+    "cv_f1_std": 0.0038341204103711857
+  },
+  "input_columns": [
+    "origin",
+    "dest",
+    "location",
+    "dwell_time",
+    "on_train_bookings",
+    "on_train_forecast",
+    "off_train_bookings",
+    "temp",
+    "feels_like",
+    "temp_min",
+    "temp_max",
+    "pressure",
+    "humidity",
+    "wind_speed",
+    "rain_1h",
+    "snow_1h",
+    "clouds_all",
+    "weather_main",
+    "month",
+    "day",
+    "location_hour",
+    "location_part_of_day",
+    "origin_part_of_day",
+    "dest_part_of_day",
+    "train_route_id",
+    "train_service"
+  ],
+  "data_file_md5": "bed377352d1ff0f2ea76c6afe6012f7c",
+  "train_rows": 79998
+}
