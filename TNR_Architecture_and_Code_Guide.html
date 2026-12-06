@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNR Incident Prediction – Architecture &amp; Code Guide</title>
+<style>
+  :root {
+    --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --bg: #f8fafc; --card: #ffffff;
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --data: #0369a1; --data-bg: #e0f2fe;
+    --train: #6d28d9; --train-bg: #ede9fe;
+    --art: #b45309; --art-bg: #fef3c7;
+    --serve: #047857; --serve-bg: #d1fae5;
+    --code-bg: #0f172a; --code-ink: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 15px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* layout */
+  .layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #0f172a; color: #cbd5e1;
+        padding: 24px 18px; }
+  nav .brand { color: #fff; font-weight: 700; font-size: 16px; line-height: 1.3; margin-bottom: 4px; }
+  nav .sub { font-size: 12px; color: #94a3b8; margin-bottom: 22px; }
+  nav a { display: block; color: #cbd5e1; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+  nav a:hover { background: #1e293b; color: #fff; text-decoration: none; }
+  nav .group { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #64748b;
+               margin: 16px 10px 4px; }
+  main { padding: 0 48px 80px; max-width: 1150px; }
+
+  header.hero { background: linear-gradient(120deg, #1e3a8a, #2563eb 60%, #0ea5e9); color: #fff;
+                margin: 0 -48px 32px; padding: 44px 48px 36px; }
+  header.hero h1 { margin: 0 0 6px; font-size: 30px; }
+  header.hero p { margin: 0; color: #dbeafe; max-width: 760px; }
+
+  section { padding-top: 18px; }
+  h2 { font-size: 23px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p.lead { font-size: 16px; }
+  .muted { color: var(--muted); }
+
+  /* stat tiles */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat .v { font-size: 24px; font-weight: 700; }
+  .stat .l { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+
+  /* cards & tables */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+          margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line);
+          border-radius: 10px; overflow: hidden; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f1f5f9; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  code { font-family: Consolas, "Cascadia Code", Menlo, monospace; font-size: 13px; background: #f1f5f9;
+         padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 10px;
+        overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 10px 0 16px; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .c { color: #94a3b8; } .k { color: #c4b5fd; } .s { color: #86efac; } .f { color: #7dd3fc; } .n { color: #fda4af; }
+
+  /* badges */
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+         margin-right: 4px; }
+  .t-data { background: var(--data-bg); color: var(--data); }
+  .t-train { background: var(--train-bg); color: var(--train); }
+  .t-art { background: var(--art-bg); color: var(--art); }
+  .t-serve { background: var(--serve-bg); color: var(--serve); }
+  .t-q { background: var(--accent-soft); color: var(--accent); }
+
+  /* module cards */
+  .module { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent);
+            border-radius: 10px; padding: 16px 20px; margin: 16px 0; }
+  .module.data { border-left-color: var(--data); }
+  .module.train { border-left-color: var(--train); }
+  .module.art { border-left-color: var(--art); }
+  .module.serve { border-left-color: var(--serve); }
+  .module h3 { margin-top: 0; font-family: Consolas, Menlo, monospace; font-size: 16px; }
+  .fn { margin: 4px 0; }
+  .fn code { background: none; padding: 0; font-weight: 600; color: #0f172a; }
+
+  /* pipeline flow */
+  .flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+  .step { flex: 1 1 150px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 12px; font-size: 13.5px; position: relative; }
+  .step b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .arrow { align-self: center; color: var(--muted); font-size: 20px; }
+  .split { display: flex; flex-direction: column; gap: 8px; flex: 1.4 1 220px; }
+  .split .step { flex: none; }
+
+  .callout { background: var(--accent-soft); border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 16px;
+             margin: 14px 0; }
+  .callout.warn { background: #fffbeb; border-color: #fde68a; }
+  ol.steps li, ul.tight li { margin: 4px 0; }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+             margin: 14px 0; overflow-x: auto; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 6px 4px 0; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                         margin-right: 6px; vertical-align: -2px; background: var(--c); }
+  .tree { font-family: Consolas, Menlo, monospace; font-size: 13px; background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; white-space: pre; overflow-x: auto; }
+  footer { margin-top: 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { position: static; height: auto; }
+    main { padding: 0 18px 60px; }
+    header.hero { margin: 0 -18px 24px; padding: 32px 18px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media print { nav { display: none; } .layout { display: block; } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav>
+  <div class="brand">TNR Incident Prediction</div>
+  <div class="sub">Architecture &amp; code guide</div>
+  <div class="group">Big picture</div>
+  <a href="#overview">Overview</a>
+  <a href="#architecture">System architecture</a>
+  <a href="#lifecycle">End-to-end lifecycle</a>
+  <a href="#structure">Folder structure</a>
+  <div class="group">Inside the model</div>
+  <a href="#pipeline">The ML pipeline</a>
+  <a href="#training">Training &amp; selection</a>
+  <a href="#threshold">Cost-based threshold</a>
+  <div class="group">Code guide</div>
+  <a href="#code">Module by module</a>
+  <a href="#notebooks">The three notebooks</a>
+  <div class="group">Production</div>
+  <a href="#serving">API &amp; web app</a>
+  <a href="#monitoring">Monitoring</a>
+  <a href="#versioning">Versioning &amp; rollback</a>
+  <div class="group">Viva prep</div>
+  <a href="#run">How to run</a>
+  <a href="#changes">Making a change</a>
+  <a href="#decisions">Design decisions</a>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>TNR Train Delay Incident Prediction</h1>
+  <p>How the project fits together: what each part does, how data moves from the raw CSV to a live prediction, and where to look in the code for each decision.</p>
+</header>
+
+<!-- ============================ OVERVIEW ============================ -->
+<section id="overview">
+  <h2>Overview</h2>
+  <p class="lead">The system predicts whether a train stop will cause an <b>avoidable delay incident</b>, so that staff can act before it happens. It is a supervised binary classifier: a tuned <b>Random Forest</b> outputs a probability, and an alert is raised when that probability is at least <b>0.31</b>, the threshold with the lowest expected business cost.</p>
+  <div class="stats">
+    <div class="stat"><div class="v">99,998</div><div class="l">train stops (rows)</div></div>
+    <div class="stat"><div class="v">14.6%</div><div class="l">incident rate</div></div>
+    <div class="stat"><div class="v">87.9%</div><div class="l">test recall at 0.31</div></div>
+    <div class="stat"><div class="v">−56%</div><div class="l">cost vs no alerts</div></div>
+  </div>
+  <p>The code is organised as <b>a reusable Python package (<code>src/</code>)</b> that holds all the logic, plus <b>three notebooks</b> that call it step by step and explain each coursework question. The same package powers a one-command pipeline (<code>src/run_pipeline.py</code>), a <b>FastAPI</b> service, a <b>Streamlit</b> web app, <b>MLflow</b> experiment tracking and <b>drift monitoring</b>.</p>
+  <div class="callout"><b>One rule ties it together:</b> every path, column list, seed, search space, cost and alert level lives in <code>src/config.py</code>. Nothing else hard-codes them, so a single edit there changes the whole system.</div>
+</section>
+
+<!-- ============================ ARCHITECTURE ============================ -->
+<section id="architecture">
+  <h2>System architecture</h2>
+  <p>Four layers, left to right: <b>data</b> is loaded and split, <b>training</b> builds and tunes the models, <b>artefacts</b> store the versioned result, and <b>serving</b> uses the live model and watches it for drift. <code>config.py</code> sits above all of them.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1010 645" width="100%" role="img" aria-label="System architecture diagram" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+      </marker>
+    </defs>
+    <!-- column labels -->
+    <g font-size="11" font-weight="700" letter-spacing="1" fill="#64748b">
+      <text x="125" y="100" text-anchor="middle">DATA</text>
+      <text x="375" y="100" text-anchor="middle">TRAINING</text>
+      <text x="625" y="100" text-anchor="middle">ARTEFACTS</text>
+      <text x="875" y="100" text-anchor="middle">SERVING &amp; MONITORING</text>
+    </g>
+    <!-- config bar -->
+    <rect x="20" y="18" width="960" height="52" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="500" y="40" text-anchor="middle" font-weight="700" fill="#1e40af" font-size="13">src/config.py</text>
+    <text x="500" y="58" text-anchor="middle" fill="#1e40af">paths · expected columns · features kept/dropped · seed 42 · grids · costs £2,500 / £250 · PSI and recall alert levels · API URL</text>
+
+    <!-- DATA column -->
+    <g>
+      <rect x="20" y="112" width="210" height="76" rx="10" fill="#e0f2fe" stroke="#0369a1"/>
+      <text x="125" y="140" text-anchor="middle" font-weight="700" fill="#0c4a6e">data/raw/TNR_Data.csv</text>
+      <text x="125" y="158" text-anchor="middle" fill="#0c4a6e">99,998 rows × 32 columns</text>
+      <text x="125" y="174" text-anchor="middle" fill="#0c4a6e">the only input</text>
+
+      <rect x="20" y="232" width="210" height="76" rx="10" fill="#e0f2fe" stroke="#0369a1"/>
+      <text x="125" y="258" text-anchor="middle" font-weight="700" fill="#0c4a6e">src/data.py</text>
+      <text x="125" y="276" text-anchor="middle" fill="#0c4a6e">load_data · validate_schema</text>
+      <text x="125" y="292" text-anchor="middle" fill="#0c4a6e">clean_data · split_data (80/20)</text>
+
+      <rect x="20" y="352" width="210" height="76" rx="10" fill="#e0f2fe" stroke="#0369a1"/>
+      <text x="125" y="378" text-anchor="middle" font-weight="700" fill="#0c4a6e">data/processed/</text>
+      <text x="125" y="396" text-anchor="middle" fill="#0c4a6e">train.parquet · test.parquet</text>
+      <text x="125" y="412" text-anchor="middle" fill="#0c4a6e">manifest.json (raw MD5)</text>
+    </g>
+
+    <!-- TRAINING column -->
+    <g>
+      <rect x="270" y="112" width="210" height="76" rx="10" fill="#ede9fe" stroke="#6d28d9"/>
+      <text x="375" y="138" text-anchor="middle" font-weight="700" fill="#4c1d95">src/features.py</text>
+      <text x="375" y="156" text-anchor="middle" fill="#4c1d95">FeatureBuilder → ColumnTransformer</text>
+      <text x="375" y="172" text-anchor="middle" fill="#4c1d95">build_pipeline(model)</text>
+
+      <rect x="270" y="232" width="210" height="76" rx="10" fill="#ede9fe" stroke="#6d28d9"/>
+      <text x="375" y="256" text-anchor="middle" font-weight="700" fill="#4c1d95">Notebook 02 / run_pipeline.py</text>
+      <text x="375" y="274" text-anchor="middle" fill="#4c1d95">GridSearchCV × 3 models</text>
+      <text x="375" y="290" text-anchor="middle" fill="#4c1d95">stratified 5-fold, scored on PR-AUC</text>
+
+      <rect x="270" y="352" width="210" height="76" rx="10" fill="#ede9fe" stroke="#6d28d9"/>
+      <text x="375" y="378" text-anchor="middle" font-weight="700" fill="#4c1d95">src/evaluate.py</text>
+      <text x="375" y="396" text-anchor="middle" fill="#4c1d95">compute_metrics · cost_curve</text>
+      <text x="375" y="412" text-anchor="middle" fill="#4c1d95">choose_threshold → 0.31</text>
+    </g>
+
+    <!-- ARTEFACTS column -->
+    <g>
+      <rect x="520" y="112" width="210" height="76" rx="10" fill="#fef3c7" stroke="#b45309"/>
+      <text x="625" y="138" text-anchor="middle" font-weight="700" fill="#78350f">MLflow</text>
+      <text x="625" y="156" text-anchor="middle" fill="#78350f">mlflow.db (runs, params, metrics)</text>
+      <text x="625" y="172" text-anchor="middle" fill="#78350f">mlruns/ (CV tables, model)</text>
+
+      <rect x="520" y="232" width="210" height="76" rx="10" fill="#fef3c7" stroke="#b45309"/>
+      <text x="625" y="258" text-anchor="middle" font-weight="700" fill="#78350f">src/train.py</text>
+      <text x="625" y="276" text-anchor="middle" fill="#78350f">log_grid_search · save_artefacts</text>
+      <text x="625" y="292" text-anchor="middle" fill="#78350f">log_released_model</text>
+
+      <rect x="520" y="352" width="210" height="76" rx="10" fill="#fef3c7" stroke="#b45309"/>
+      <text x="625" y="376" text-anchor="middle" font-weight="700" fill="#78350f">models/</text>
+      <text x="625" y="394" text-anchor="middle" fill="#78350f">tnr_model_v1.0.0.joblib</text>
+      <text x="625" y="410" text-anchor="middle" fill="#78350f">metadata_v1.0.0.json · LATEST</text>
+
+      <rect x="520" y="472" width="210" height="76" rx="10" fill="#fef3c7" stroke="#b45309"/>
+      <text x="625" y="498" text-anchor="middle" font-weight="700" fill="#78350f">src/registry.py</text>
+      <text x="625" y="516" text-anchor="middle" fill="#78350f">load · promote · list_versions</text>
+      <text x="625" y="532" text-anchor="middle" fill="#78350f">reads models/LATEST</text>
+    </g>
+
+    <!-- SERVING column -->
+    <g>
+      <rect x="770" y="112" width="210" height="76" rx="10" fill="#d1fae5" stroke="#047857"/>
+      <text x="875" y="138" text-anchor="middle" font-weight="700" fill="#064e3b">app/streamlit_app.py</text>
+      <text x="875" y="156" text-anchor="middle" fill="#064e3b">Predict page</text>
+      <text x="875" y="172" text-anchor="middle" fill="#064e3b">Model health dashboard</text>
+
+      <rect x="770" y="232" width="210" height="76" rx="10" fill="#d1fae5" stroke="#047857"/>
+      <text x="875" y="256" text-anchor="middle" font-weight="700" fill="#064e3b">app/api.py (FastAPI)</text>
+      <text x="875" y="274" text-anchor="middle" fill="#064e3b">/health · /predict · /predict_batch</text>
+      <text x="875" y="290" text-anchor="middle" fill="#064e3b">Pydantic input validation</text>
+
+      <rect x="770" y="352" width="210" height="76" rx="10" fill="#d1fae5" stroke="#047857"/>
+      <text x="875" y="378" text-anchor="middle" font-weight="700" fill="#064e3b">logs/predictions.csv</text>
+      <text x="875" y="396" text-anchor="middle" fill="#064e3b">every request + prediction</text>
+      <text x="875" y="412" text-anchor="middle" fill="#064e3b">with timestamp and version</text>
+
+      <rect x="770" y="472" width="210" height="76" rx="10" fill="#d1fae5" stroke="#047857"/>
+      <text x="875" y="498" text-anchor="middle" font-weight="700" fill="#064e3b">src/monitor.py</text>
+      <text x="875" y="516" text-anchor="middle" fill="#064e3b">PSI drift vs training data</text>
+      <text x="875" y="532" text-anchor="middle" fill="#064e3b">recall-drop alerts</text>
+    </g>
+
+    <!-- arrows -->
+    <g stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#ah)">
+      <path d="M125,188 V230"/>
+      <path d="M125,308 V350"/>
+      <path d="M230,390 C250,390 250,270 268,270"/>
+      <path d="M375,188 V230"/>
+      <path d="M375,308 V350"/>
+      <path d="M480,262 C500,262 500,150 518,150"/>
+      <path d="M480,278 H518"/>
+      <path d="M480,390 C500,390 500,296 518,296"/>
+      <path d="M625,308 V350"/>
+      <path d="M625,428 V470"/>
+      <path d="M730,510 C750,510 750,300 768,300"/>
+      <path d="M875,188 V230"/>
+      <path d="M875,308 V350"/>
+      <path d="M875,428 V470"/>
+      <path d="M980,510 C1004,510 1004,150 982,150"/>
+      <path d="M230,410 C330,640 700,640 768,540" stroke-dasharray="5 4"/>
+    </g>
+    <!-- arrow labels -->
+    <g font-size="10.5" fill="#475569">
+      <text x="132" y="214">read + check</text>
+      <text x="132" y="334">clean + split</text>
+      <text x="382" y="214">build_pipeline()</text>
+      <text x="382" y="334">scores</text>
+      <text x="486" y="198" transform="rotate(-62 486 198)">log runs</text>
+      <text x="484" y="273">best</text>
+      <text x="632" y="334">save</text>
+      <text x="632" y="454">LATEST</text>
+      <text x="742" y="420" transform="rotate(-82 742 420)">load live</text>
+      <text x="882" y="214">HTTP POST</text>
+      <text x="882" y="334">append</text>
+      <text x="882" y="454">read</text>
+      <text x="1000" y="340" transform="rotate(90 1000 340)">drift on dashboard</text>
+      <text x="400" y="632">training data = reference distribution for drift</text>
+    </g>
+  </svg>
+  </div>
+  <div class="legend">
+    <span style="--c:#e0f2fe">Data</span><span style="--c:#ede9fe">Training</span>
+    <span style="--c:#fef3c7">Artefacts</span><span style="--c:#d1fae5">Serving &amp; monitoring</span>
+  </div>
+  <p class="muted" style="margin-top:10px">If the API is not running, the Streamlit app loads the live model file through <code>registry.load()</code> directly, so the demo still works.</p>
+</section>
+
+<!-- ============================ LIFECYCLE ============================ -->
+<section id="lifecycle">
+  <h2>End-to-end lifecycle</h2>
+  <p>The order in which things happen, from a fresh clone to a monitored live model.</p>
+  <table>
+    <tr><th>#</th><th>Stage</th><th>Where</th><th>Output</th></tr>
+    <tr><td>1</td><td>Load the CSV and check its 32 columns</td><td><code>data.load_data</code>, <code>validate_schema</code></td><td>DataFrame</td></tr>
+    <tr><td>2</td><td>Fix 974 impossible temperatures (100–109 °C → midpoint of min/max)</td><td><code>data.clean_data</code></td><td>clean data</td></tr>
+    <tr><td>3</td><td>Stratified 80/20 split <b>before anything is fitted</b></td><td><code>data.split_data</code></td><td>79,998 / 20,000 rows</td></tr>
+    <tr><td>4</td><td>Save the split with the raw file's MD5</td><td><code>data.save_processed</code></td><td><code>data/processed/</code></td></tr>
+    <tr><td>5</td><td>Tune 3 models with GridSearchCV (5-fold, PR-AUC)</td><td>notebook 02 / <code>run_pipeline</code></td><td>13 settings in MLflow</td></tr>
+    <tr><td>6</td><td>Save every tuned model with a version + metadata</td><td><code>models/candidates/</code></td><td>3 × joblib + json</td></tr>
+    <tr><td>7</td><td>Pick the highest CV PR-AUC → Random Forest</td><td>notebook 02, Q5.4</td><td>chosen model</td></tr>
+    <tr><td>8</td><td>Pick the cost-optimal threshold from out-of-fold predictions</td><td><code>evaluate.choose_threshold</code></td><td>0.31</td></tr>
+    <tr><td>9</td><td>Release: save, point <code>LATEST</code> at it, log to MLflow</td><td><code>train.save_artefacts</code>, <code>registry.promote</code></td><td>live v1.0.0</td></tr>
+    <tr><td>10</td><td>Release gate: six checks must pass</td><td>notebook 03, Q5.6</td><td>go / no-go</td></tr>
+    <tr><td>11</td><td>Serve predictions and log each one</td><td><code>app/api.py</code></td><td><code>logs/predictions.csv</code></td></tr>
+    <tr><td>12</td><td>Measure drift and performance per batch</td><td><code>monitor.py</code></td><td>alerts, dashboard</td></tr>
+  </table>
+</section>
+
+<!-- ============================ STRUCTURE ============================ -->
+<section id="structure">
+  <h2>Folder structure</h2>
+<div class="tree">MLIP_CWK/
+├── data/
+│   ├── raw/TNR_Data.csv            <span class="muted"># the only input</span>
+│   └── processed/                  <span class="muted"># train/test parquet + manifest.json (notebook 01)</span>
+├── notebooks/
+│   ├── 01_data_preparation.ipynb   <span class="muted"># Tasks 1–3</span>
+│   ├── 02_model_training.ipynb     <span class="muted"># Task 4, Task 5 Q5.1–Q5.5</span>
+│   └── 03_production.ipynb         <span class="muted"># Task 5 Q5.6–Q5.7</span>
+├── src/                            <span class="muted"># the reusable package</span>
+│   ├── config.py      data.py      features.py   evaluate.py
+│   ├── train.py       registry.py  monitor.py    run_pipeline.py
+├── app/
+│   ├── api.py                      <span class="muted"># FastAPI service</span>
+│   └── streamlit_app.py            <span class="muted"># web app</span>
+├── tests/test_pipeline.py          <span class="muted"># 6 pytest tests</span>
+├── models/                         <span class="muted"># tnr_model_v1.0.0.joblib, metadata, LATEST, candidates/</span>
+├── reports/                        <span class="muted"># figures/, cv_results_*.csv, monitoring_*.csv, results.json</span>
+├── logs/predictions.csv            <span class="muted"># every API request</span>
+├── mlflow.db, mlruns/              <span class="muted"># MLflow tracking</span>
+└── requirements.txt</div>
+</section>
+
+<!-- ============================ PIPELINE ============================ -->
+<section id="pipeline">
+  <h2>The ML pipeline</h2>
+  <p>The model is a single scikit-learn <code>Pipeline</code>, built by <code>features.build_pipeline(model)</code>. Because every transformation lives <em>inside</em> it, training, cross-validation, the API and the web app all apply exactly the same steps, and each CV fold fits the imputer and scaler on its own training part only (no leakage).</p>
+  <div class="flow">
+    <div class="step"><b>Raw input</b>26 fields per stop (<code>config.MODEL_INPUT_COLUMNS</code>); weather may be blank</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>FeatureBuilder</b>repeats the temperature fix, adds <code>location_time</code> and <code>load_ratio</code></div>
+    <div class="arrow">→</div>
+    <div class="split">
+      <div class="step"><span class="tag t-data">12 numeric</span><br>median imputation → <b style="display:inline">StandardScaler</b></div>
+      <div class="step"><span class="tag t-train">12 categorical</span><br>most-frequent imputation → <b style="display:inline">OneHotEncoder</b> (ignore unknown)</div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="step"><b>290 columns</b>no missing values, numerics scaled; dropped columns removed (<code>remainder="drop"</code>)</div>
+    <div class="arrow">→</div>
+    <div class="step"><b>Random Forest</b>200 trees, depth 24, min leaf 2, balanced class weights → probability</div>
+  </div>
+<pre><code><span class="c"># src/features.py</span>
+<span class="k">def</span> <span class="f">build_pipeline</span>(model) -&gt; Pipeline:
+    <span class="s">"""The full, reproducible pipeline: raw rows in -&gt; probability out."""</span>
+    <span class="k">return</span> Pipeline([
+        (<span class="s">"features"</span>, FeatureBuilder()),          <span class="c"># Q3.3 new features</span>
+        (<span class="s">"preprocess"</span>, build_preprocessor()),    <span class="c"># Q3.1 impute, Q3.2 scale/encode, Q3.4 select</span>
+        (<span class="s">"model"</span>, model),
+    ])</code></pre>
+  <h3>The two engineered features</h3>
+  <table>
+    <tr><th>Feature</th><th>Formula</th><th>Why</th></tr>
+    <tr><td><code>location_time</code></td><td><code>location + "_" + location_part_of_day</code> (78 levels)</td><td>A station is risky at busy times only: rate ranges 0.6% (NNG late night) to 45.7% (LDS noon).</td></tr>
+    <tr><td><code>load_ratio</code></td><td><code>on_train_bookings / (on_train_forecast + 1)</code></td><td>More passengers than planned strains staff; rate rises from 6.8% to 22.9% across deciles. The <code>+1</code> avoids division by zero.</td></tr>
+  </table>
+</section>
+
+<!-- ============================ TRAINING ============================ -->
+<section id="training">
+  <h2>Training &amp; model selection</h2>
+  <p>Three model families are tuned with <code>GridSearchCV</code> using <b>stratified 5-fold CV</b> (each fold keeps the 14.6% incident rate). All three use <code>class_weight="balanced"</code> so the rare class is not ignored. The refit metric is <b>PR-AUC</b> (<code>average_precision</code>), which suits imbalanced data better than accuracy or ROC-AUC.</p>
+  <table>
+    <tr><th>Model</th><th>Grid (<code>config.PARAM_GRIDS</code>)</th><th>Best</th><th>CV PR-AUC</th><th>Test PR-AUC</th></tr>
+    <tr><td>Logistic Regression</td><td>C ∈ {0.001, 0.01, 0.1, 1, 10}</td><td>C = 0.1</td><td>0.327</td><td>0.337</td></tr>
+    <tr><td><b>Random Forest</b> ★</td><td>max_depth ∈ {12, 24}, min_samples_leaf ∈ {2, 8}</td><td>24, 2</td><td><b>0.391</b></td><td><b>0.408</b></td></tr>
+    <tr><td>Hist Gradient Boosting</td><td>learning_rate ∈ {0.05, 0.1}, max_leaf_nodes ∈ {15, 31}</td><td>0.05, 31</td><td>0.382</td><td>0.395</td></tr>
+  </table>
+<pre><code><span class="c"># src/run_pipeline.py (the same code runs in notebook 02)</span>
+cv = StratifiedKFold(n_splits=config.CV_FOLDS, shuffle=<span class="k">True</span>, random_state=config.RANDOM_STATE)
+<span class="k">for</span> name, model <span class="k">in</span> candidate_models().items():
+    search = GridSearchCV(features.build_pipeline(model), config.PARAM_GRIDS[name],
+                          scoring=config.CV_SCORING, refit=config.SELECTION_METRIC,
+                          cv=cv, n_jobs=-1, return_train_score=<span class="k">True</span>)
+    search.fit(X_train, y_train)
+    train.log_grid_search(name, search, session)      <span class="c"># every setting -&gt; MLflow</span>
+
+<span class="c"># Q5.4 the rule: highest mean CV PR-AUC, measured on training data only</span>
+chosen_name = max(cv_metrics, key=<span class="k">lambda</span> n: cv_metrics[n][<span class="s">"cv_pr_auc_mean"</span>])</code></pre>
+  <div class="callout warn"><b>Know this for the viva:</b> the Random Forest scores 0.872 PR-AUC on training data but 0.391 in CV, so it overfits. The CV and test scores still agree (0.391 vs 0.408), which shows the reported performance is honest. Gradient Boosting is a close, much smaller alternative (0.29 MB vs 35.9 MB).</div>
+</section>
+
+<!-- ============================ THRESHOLD ============================ -->
+<section id="threshold">
+  <h2>Cost-based decision threshold</h2>
+  <p>The 0.5 threshold is arbitrary. The project instead picks the threshold that minimises expected cost, using the costs in <code>config.py</code>:</p>
+<pre><code>expected cost = FN × £2,500  +  FP × £250      <span class="c"># missed incident ≈ 10 delay minutes; false alarm ≈ 1 minute</span></code></pre>
+  <p><code>evaluate.choose_threshold</code> scans thresholds 0.05–0.95 on <b>out-of-fold</b> predictions of the training data (from <code>cross_val_predict</code>), so the test set is never used to choose it. The result, 0.31, is stored in the model's metadata and used by the API.</p>
+  <table>
+    <tr><th>Threshold</th><th>Recall</th><th>Precision</th><th>False alarms</th><th>Expected cost (test)</th></tr>
+    <tr><td>0.20</td><td>0.967</td><td>0.174</td><td>13,437</td><td>£3,599,250</td></tr>
+    <tr><td><b>0.31 ★</b></td><td><b>0.879</b></td><td>0.216</td><td>9,335</td><td><b>£3,216,250</b></td></tr>
+    <tr><td>0.40</td><td>0.749</td><td>0.269</td><td>5,955</td><td>£3,321,250</td></tr>
+    <tr><td>0.50</td><td>0.555</td><td>0.339</td><td>3,164</td><td>£4,043,500</td></tr>
+    <tr><td>No alerts</td><td>0</td><td>–</td><td>0</td><td>£7,305,000</td></tr>
+  </table>
+</section>
+
+<!-- ============================ CODE GUIDE ============================ -->
+<section id="code">
+  <h2>Code guide: module by module</h2>
+  <p>Each module answers specific coursework questions (the <span class="tag t-q">Q</span> tags). Comments in the code carry the same question numbers, so you can jump from a question to its code.</p>
+
+  <div class="module">
+    <h3>src/config.py</h3>
+    <span class="tag t-q">Q1.1</span><span class="tag t-q">Q1.2</span><span class="tag t-q">Q3.4</span><span class="tag t-q">Q4.1</span><span class="tag t-q">Q4.4</span><span class="tag t-q">Q5.7</span>
+    <p>The single source of settings. No functions, only constants that every other module imports.</p>
+    <ul class="tight">
+      <li><b>Paths</b> built from <code>ROOT = Path(__file__).resolve().parents[1]</code>, so the project runs from any folder or machine.</li>
+      <li><b>Schema</b>: <code>EXPECTED_COLUMNS</code> (32), <code>MODEL_INPUT_COLUMNS</code> (26 fields the API takes).</li>
+      <li><b>Feature selection</b>: <code>DROP_COLUMNS</code> (9 columns, each with its reason), <code>NUMERIC_FEATURES</code>, <code>CATEGORICAL_FEATURES</code>.</li>
+      <li><b>Reproducibility</b>: <code>RANDOM_STATE = 42</code>, <code>TEST_SIZE = 0.20</code>, <code>CV_FOLDS = 5</code>, <code>MODEL_VERSION = "1.0.0"</code>.</li>
+      <li><b>Tuning</b>: <code>PARAM_GRIDS</code>, <code>CV_SCORING</code>, <code>SELECTION_METRIC = "pr_auc"</code>.</li>
+      <li><b>Business</b>: <code>COST_FALSE_NEGATIVE = 2,500</code>, <code>COST_FALSE_POSITIVE = 250</code>.</li>
+      <li><b>Monitoring</b>: <code>PSI_WARN = 0.10</code>, <code>PSI_ALERT = 0.20</code>, <code>RECALL_DROP_ALERT = 0.10</code>.</li>
+    </ul>
+  </div>
+
+  <div class="module data">
+    <h3>src/data.py</h3>
+    <span class="tag t-data">data</span><span class="tag t-q">Q1.2</span><span class="tag t-q">Q1.5</span><span class="tag t-q">Q4.1</span>
+    <p>Ingestion, cleaning, splitting, and handing the split from notebook 01 to notebooks 02–03.</p>
+    <div class="fn"><code>load_data(path)</code> – reads the CSV, raises a clear error if the file is missing, then calls <code>validate_schema</code>.</div>
+    <div class="fn"><code>validate_schema(df)</code> – raises <code>ValueError</code> listing any missing required columns.</div>
+    <div class="fn"><code>fix_temperature(df)</code> – rows where <code>temp</code> is outside <code>[temp_min, temp_max]</code> get the midpoint.</div>
+    <div class="fn"><code>clean_data(df)</code> – temperature fix + target to 0/1. Learns nothing from data, so it is safe before the split.</div>
+    <div class="fn"><code>split_data(df)</code> – stratified 80/20 <code>train_test_split</code> with the fixed seed.</div>
+    <div class="fn"><code>save_processed(...)</code> / <code>load_processed(check_raw)</code> – parquet files + <code>manifest.json</code>; loading refuses to run if the raw file's MD5 changed.</div>
+<pre><code><span class="k">def</span> <span class="f">fix_temperature</span>(df):
+    bad = (df[<span class="s">"temp"</span>] &lt; df[<span class="s">"temp_min"</span>] - <span class="n">0.01</span>) | (df[<span class="s">"temp"</span>] &gt; df[<span class="s">"temp_max"</span>] + <span class="n">0.01</span>)
+    df.loc[bad, <span class="s">"temp"</span>] = (df.loc[bad, <span class="s">"temp_min"</span>] + df.loc[bad, <span class="s">"temp_max"</span>]) / <span class="n">2</span></code></pre>
+  </div>
+
+  <div class="module train">
+    <h3>src/features.py</h3>
+    <span class="tag t-train">training</span><span class="tag t-q">Q3.1</span><span class="tag t-q">Q3.2</span><span class="tag t-q">Q3.3</span><span class="tag t-q">Q4.1</span>
+    <p>Feature engineering and the preprocessing part of the pipeline.</p>
+    <div class="fn"><code>FeatureBuilder</code> – a custom scikit-learn transformer (<code>BaseEstimator, TransformerMixin</code>). <code>fit</code> learns nothing; <code>transform</code> repeats the temperature fix (so raw API input gets it too) and adds the two new features.</div>
+    <div class="fn"><code>build_preprocessor()</code> – a <code>ColumnTransformer</code> with a numeric branch (median → scaler) and a categorical branch (most frequent → one-hot). <code>remainder="drop"</code> enforces feature selection.</div>
+    <div class="fn"><code>build_pipeline(model)</code> – FeatureBuilder → preprocessor → model.</div>
+  </div>
+
+  <div class="module train">
+    <h3>src/evaluate.py</h3>
+    <span class="tag t-train">training</span><span class="tag t-q">Q5.1</span><span class="tag t-q">Q5.5</span>
+    <div class="fn"><code>compute_metrics(y_true, proba, threshold)</code> – ROC-AUC, PR-AUC, accuracy, balanced accuracy, precision, recall, F1, Brier, confusion counts and expected cost in £.</div>
+    <div class="fn"><code>cost_curve(y_true, proba)</code> – cost, recall and precision at every threshold from 0.05 to 0.95.</div>
+    <div class="fn"><code>choose_threshold(y_true, proba)</code> – returns the threshold with the lowest cost, plus the curve.</div>
+  </div>
+
+  <div class="module art">
+    <h3>src/train.py</h3>
+    <span class="tag t-art">artefacts</span><span class="tag t-q">Q4.3</span><span class="tag t-q">Q4.6</span>
+    <div class="fn"><code>setup_mlflow()</code> – points MLflow at <code>mlflow.db</code>, creates the experiment if needed, returns a session label grouping one training run.</div>
+    <div class="fn"><code>log_grid_search(name, search, session)</code> – one parent run per model (search space, best params, mean ± std of every CV metric, full CV table) and one nested run per setting.</div>
+    <div class="fn"><code>save_artefacts(model, metadata, version)</code> – <code>tnr_model_v{version}.joblib</code> (compressed) + <code>metadata_v{version}.json</code> (Python/sklearn versions, params, metrics, threshold, input columns, data MD5).</div>
+    <div class="fn"><code>log_released_model(...)</code> – logs the final model to MLflow with a signature, input example and the <code>src/</code> code, so it can be loaded anywhere.</div>
+  </div>
+
+  <div class="module art">
+    <h3>src/registry.py</h3>
+    <span class="tag t-art">artefacts</span><span class="tag t-q">Q4.6</span><span class="tag t-q">Q5.7</span>
+    <p>A minimal file-based model registry. The text file <code>models/LATEST</code> holds the live version number.</p>
+    <div class="fn"><code>load(version=None)</code> – loads a model and its metadata; <code>None</code> means the live version.</div>
+    <div class="fn"><code>promote(version)</code> – makes a version live after checking its files exist and its input columns match the API; returns the previous version for rollback.</div>
+    <div class="fn"><code>list_versions()</code> – one row per saved version with its key metrics, newest first, ★ on the live one.</div>
+  </div>
+
+  <div class="module serve">
+    <h3>src/monitor.py</h3>
+    <span class="tag t-serve">serving</span><span class="tag t-q">Q5.7</span>
+    <div class="fn"><code>psi(reference, current)</code> – Population Stability Index: decile bins from the training data for numbers, category shares for text.</div>
+    <div class="fn"><code>drift_report(reference, current)</code> – PSI and status (stable / watch / ALERT / no data) for 12 monitored features.</div>
+    <div class="fn"><code>monitor_batch(...)</code> – drift, flagged rate, actual rate, recall, PR-AUC and alert reasons for one batch.</div>
+    <div class="fn"><code>make_shifted_batch(X)</code> – a deliberately drifted batch (+8 °C, 1.8× bookings, more rain) to prove the alerts fire.</div>
+    <div class="fn"><code>simulate_monitoring(...)</code> – replays the test set in half-year batches plus the drifted batch; saves the summary and dashboard figure.</div>
+    <div class="fn"><code>monitor_prediction_log(reference)</code> – the same drift check on the real API log.</div>
+  </div>
+
+  <div class="module train">
+    <h3>src/run_pipeline.py</h3>
+    <span class="tag t-train">training</span><span class="tag t-q">Q4.1</span>
+    <p>Runs notebooks 01–02 end to end with one command: <code>python -m src.run_pipeline</code>. Load → clean → split → save; GridSearchCV for 3 models with MLflow logging; shape test; save candidates; test metrics; choose model; cost threshold; release and promote; write <code>reports/results.json</code>.</p>
+  </div>
+
+  <div class="module serve">
+    <h3>app/api.py</h3>
+    <span class="tag t-serve">serving</span><span class="tag t-q">Q5.6</span>
+    <div class="fn"><code>TrainEvent</code> – Pydantic request schema: required journey/time/passenger fields, optional weather, ranges such as <code>humidity</code> 0–100 and <code>location_hour</code> 0–23. Invalid input gets HTTP 422 automatically.</div>
+    <div class="fn"><code>MODEL, META = registry.load()</code> – the live model is loaded once at start-up.</div>
+    <div class="fn"><code>_predict(events)</code> – orders the columns, calls <code>predict_proba</code>, applies <code>META["threshold"]</code>, logs, returns predictions.</div>
+    <div class="fn"><code>_log(...)</code> – appends inputs, probability, decision, timestamp and model version to <code>logs/predictions.csv</code>.</div>
+  </div>
+
+  <div class="module serve">
+    <h3>app/streamlit_app.py</h3>
+    <span class="tag t-serve">serving</span><span class="tag t-q">Q5.6</span><span class="tag t-q">Q5.7</span>
+    <div class="fn"><code>predict_page()</code> – a form with dropdowns built from the training data (only known values can be picked); sends the event to the API, or falls back to the model file; shows a risk card.</div>
+    <div class="fn"><code>health_page()</code> – model summary cards plus three tabs: Performance, Monitoring over time (charts from <code>monitoring_summary.csv</code>) and Live usage (drift on the prediction log).</div>
+  </div>
+
+  <div class="module">
+    <h3>tests/test_pipeline.py</h3>
+    <span class="tag t-q">Q4.5</span>
+    <table>
+      <tr><th>Test</th><th>Checks</th></tr>
+      <tr><td><code>test_input_schema</code></td><td>raw columns equal <code>EXPECTED_COLUMNS</code></td></tr>
+      <tr><td><code>test_schema_check_rejects_missing_column</code></td><td><code>validate_schema</code> raises on a dropped column</td></tr>
+      <tr><td><code>test_temperature_consistency_fix</code></td><td>no row has <code>temp</code> outside its range after cleaning</td></tr>
+      <tr><td><code>test_preprocessing_has_no_nans_and_fixed_width</code></td><td>no NaNs after imputation, and an unseen station does not change the output width</td></tr>
+      <tr><td><code>test_model_predicts_correct_shape</code></td><td>live model returns (n, 2) probabilities in [0, 1]</td></tr>
+      <tr><td><code>test_api_health_and_predict</code></td><td><code>/health</code> and <code>/predict</code> work, the request is logged, weather is optional, humidity 150 gives HTTP 422</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============================ NOTEBOOKS ============================ -->
+<section id="notebooks">
+  <h2>The three notebooks</h2>
+  <p>The notebooks explain and show; the <code>src/</code> modules do the work. Each notebook starts by loading <code>config.py</code>, and each hands its result to the next through files on disk.</p>
+  <table>
+    <tr><th>Notebook</th><th>Questions</th><th>Reads</th><th>Writes</th><th>Run time</th></tr>
+    <tr><td><code>01_data_preparation</code></td><td>Q1.1–Q3.5</td><td><code>data/raw/TNR_Data.csv</code></td><td><code>data/processed/</code>, figures Q1–Q3</td><td>~1 min</td></tr>
+    <tr><td><code>02_model_training</code></td><td>Q4.1–Q5.5</td><td><code>data/processed/</code></td><td>MLflow, <code>models/</code>, CV tables, figures Q5.3</td><td>~10 min</td></tr>
+    <tr><td><code>03_production</code></td><td>Q5.6–Q5.7</td><td><code>models/</code>, <code>data/processed/</code></td><td><code>logs/</code>, monitoring CSVs + dashboard</td><td>~1 min</td></tr>
+  </table>
+</section>
+
+<!-- ============================ SERVING ============================ -->
+<section id="serving">
+  <h2>API &amp; web app</h2>
+  <table>
+    <tr><th>Endpoint</th><th>Method</th><th>Returns</th></tr>
+    <tr><td><code>/health</code></td><td>GET</td><td>status, model name, version, threshold, training time</td></tr>
+    <tr><td><code>/predict</code></td><td>POST</td><td><code>incident_probability</code>, <code>is_incident</code>, <code>threshold</code>, <code>model_version</code></td></tr>
+    <tr><td><code>/predict_batch</code></td><td>POST</td><td>a list of predictions (400 if the list is empty)</td></tr>
+    <tr><td><code>/docs</code></td><td>GET</td><td>interactive Swagger documentation (auto-generated)</td></tr>
+  </table>
+  <h3>What happens on one <code>/predict</code> call</h3>
+  <ol class="steps">
+    <li>FastAPI parses the JSON into a <code>TrainEvent</code>; a bad value (e.g. humidity 150) is rejected with HTTP 422.</li>
+    <li><code>_predict</code> builds a one-row DataFrame in <code>MODEL_INPUT_COLUMNS</code> order.</li>
+    <li>The pipeline runs: FeatureBuilder → impute/scale/encode → Random Forest → probability.</li>
+    <li>The probability is compared with the stored threshold (0.31) to set <code>is_incident</code>.</li>
+    <li>The request and result are appended to <code>logs/predictions.csv</code> for monitoring.</li>
+    <li>The response is returned, e.g. <code>{"incident_probability": 0.3987, "is_incident": true, ...}</code>.</li>
+  </ol>
+<pre><code><span class="c"># example request body (weather fields are optional)</span>
+{ <span class="s">"origin"</span>: <span class="s">"KGX"</span>, <span class="s">"dest"</span>: <span class="s">"EDB"</span>, <span class="s">"location"</span>: <span class="s">"YRK"</span>, <span class="s">"dwell_time"</span>: <span class="n">4.0</span>,
+  <span class="s">"on_train_bookings"</span>: <span class="n">120</span>, <span class="s">"on_train_forecast"</span>: <span class="n">110.5</span>, <span class="s">"off_train_bookings"</span>: <span class="n">60</span>,
+  <span class="s">"month"</span>: <span class="s">"November"</span>, <span class="s">"day"</span>: <span class="s">"Friday"</span>, <span class="s">"location_hour"</span>: <span class="n">17</span>,
+  <span class="s">"location_part_of_day"</span>: <span class="s">"Evening"</span>, <span class="s">"origin_part_of_day"</span>: <span class="s">"Noon"</span>,
+  <span class="s">"dest_part_of_day"</span>: <span class="s">"Evening"</span>, <span class="s">"train_route_id"</span>: <span class="s">"E"</span>, <span class="s">"train_service"</span>: <span class="n">23</span> }</code></pre>
+  <h3>Streamlit web app</h3>
+  <ul class="tight">
+    <li><b>Predict</b> – Journey, Timing and Passengers panels; the result card shows the probability, a bar with the 31% alert level and a recommendation.</li>
+    <li><b>Model health</b> – live model, test performance, accuracy and drift per period, and drift on live requests.</li>
+  </ul>
+</section>
+
+<!-- ============================ MONITORING ============================ -->
+<section id="monitoring">
+  <h2>Monitoring</h2>
+  <p>Two signals are tracked: <b>data drift</b> (has the input changed since training?) and <b>performance</b> (is recall still near the test result?).</p>
+<pre><code>PSI = Σ (current% − reference%) × ln(current% / reference%)     <span class="c"># over 10 bins or the category levels</span>
+
+below 0.10  stable   |   0.10 – 0.20  watch   |   above 0.20  ALERT        <span class="c"># config.PSI_WARN / PSI_ALERT</span>
+recall more than 0.10 below the test recall  -&gt;  ALERT                    <span class="c"># config.RECALL_DROP_ALERT</span></code></pre>
+  <table>
+    <tr><th>Batch</th><th>Max PSI</th><th>Drifted</th><th>Recall</th><th>Result</th></tr>
+    <tr><td>2023-H1</td><td>0.14</td><td>–</td><td>0.868</td><td>OK</td></tr>
+    <tr><td>2023-H2</td><td>0.06</td><td>–</td><td>0.894</td><td>OK</td></tr>
+    <tr><td>2024-H1</td><td>0.26</td><td>temp</td><td>0.863</td><td>drift alert</td></tr>
+    <tr><td>2024-H2</td><td>1.09</td><td>temp</td><td>0.887</td><td>drift alert</td></tr>
+    <tr><td>Simulated drift</td><td>5.62</td><td>temp, rain_1h, weather_main</td><td>0.946</td><td>drift alert</td></tr>
+  </table>
+  <p>Seasonal temperature drift raises alerts in 2024, but recall holds at 0.86–0.89, so the model is robust to it. The simulated batch proves the alerting works.</p>
+</section>
+
+<!-- ============================ VERSIONING ============================ -->
+<section id="versioning">
+  <h2>Versioning &amp; rollback</h2>
+  <ul class="tight">
+    <li>Every tuned model: <code>models/candidates/&lt;name&gt;_v1.0.0.joblib</code> + <code>.json</code>.</li>
+    <li>The released model: <code>models/tnr_model_v1.0.0.joblib</code> + <code>models/metadata_v1.0.0.json</code>.</li>
+    <li>The live pointer: <code>models/LATEST</code> contains <code>1.0.0</code>. The API and web app always load what it names.</li>
+    <li>The same model is also logged in MLflow as <code>runs:/&lt;run_id&gt;/model</code>.</li>
+  </ul>
+<pre><code><span class="k">from</span> src <span class="k">import</span> registry
+registry.list_versions()          <span class="c"># all versions and their metrics</span>
+registry.promote(<span class="s">"1.0.0"</span>)         <span class="c"># roll back / forward; then restart the API</span></code></pre>
+</section>
+
+<!-- ============================ RUN ============================ -->
+<section id="run">
+  <h2>How to run</h2>
+<pre><code><span class="c"># one-time setup (from the project folder)</span>
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+<span class="c"># build everything: run notebooks 01 -&gt; 02 -&gt; 03, or</span>
+python -m src.run_pipeline
+
+<span class="c"># serve (each in its own terminal)</span>
+python -m uvicorn app.api:app --port 8000          <span class="c"># http://127.0.0.1:8000/docs</span>
+python -m streamlit run app/streamlit_app.py       <span class="c"># http://localhost:8501</span>
+python -m mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000   <span class="c"># http://127.0.0.1:5000</span>
+
+<span class="c"># tests</span>
+python -m pytest -v</code></pre>
+  <p class="muted">Stop a server with Ctrl+C. If port 5000 or 8000 stays busy, close that terminal (the bin icon in VS Code).</p>
+</section>
+
+<!-- ============================ CHANGES ============================ -->
+<section id="changes">
+  <h2>Making a change (live-demo ready)</h2>
+  <p>The viva may ask for a small change. Because settings live in <code>config.py</code>, most changes are one edit followed by a re-run.</p>
+  <table>
+    <tr><th>Request</th><th>Edit</th><th>Then</th></tr>
+    <tr><td>Change the business cost</td><td><code>ASSUMED_DELAY_MINUTES_PER_INCIDENT</code> or <code>COST_FALSE_POSITIVE</code> in <code>config.py</code></td><td>re-run notebook 02 from Q5.5 → new threshold</td></tr>
+    <tr><td>Add a hyperparameter value</td><td>e.g. <code>"model__max_depth": [12, 24, 36]</code> in <code>PARAM_GRIDS</code></td><td>re-run notebook 02 (Q4.4)</td></tr>
+    <tr><td>Add a new model family</td><td>add it to <code>candidate_models()</code> and a grid to <code>PARAM_GRIDS</code></td><td>re-run notebook 02</td></tr>
+    <tr><td>Change the test split or seed</td><td><code>TEST_SIZE</code> / <code>RANDOM_STATE</code></td><td>re-run 01 → 02 → 03</td></tr>
+    <tr><td>Add a new derived feature</td><td>compute it in <code>FeatureBuilder.transform</code> and add its name to <code>NUMERIC_FEATURES</code> or <code>CATEGORICAL_FEATURES</code></td><td>re-run 02; test width changes</td></tr>
+    <tr><td>Drop a feature</td><td>remove it from the feature lists (and add a reason to <code>DROP_COLUMNS</code>)</td><td>re-run 02</td></tr>
+    <tr><td>Make drift alerts stricter</td><td><code>PSI_ALERT = 0.15</code></td><td>re-run notebook 03 (Q5.7)</td></tr>
+    <tr><td>Release a new version</td><td><code>MODEL_VERSION = "1.1.0"</code></td><td>re-run 02 and 03, restart the API</td></tr>
+  </table>
+</section>
+
+<!-- ============================ DECISIONS ============================ -->
+<section id="decisions">
+  <h2>Key design decisions</h2>
+  <table>
+    <tr><th>Decision</th><th>Why</th></tr>
+    <tr><td>PR-AUC as the selection metric</td><td>With 14.6% positives, accuracy rewards “never alert” (85.4%). PR-AUC focuses on the rare incident class.</td></tr>
+    <tr><td>Split before any fitting; all transforms in the pipeline</td><td>Prevents leakage: test data never influences imputation, scaling or encoding.</td></tr>
+    <tr><td>Stratified 5-fold CV</td><td>Every fold keeps the incident rate; the mean ± std shows stability (RF ± 0.005).</td></tr>
+    <tr><td>Class weights instead of resampling</td><td>Balances the classes without creating synthetic rows; simple and reproducible.</td></tr>
+    <tr><td>Median imputation for <code>dwell_time</code></td><td>Missing at random (7.3–8.2% per station), right-skewed (skew 1.39), so the median beats the mean.</td></tr>
+    <tr><td>One-hot encoding, <code>handle_unknown="ignore"</code></td><td>Categories have no order; a new station at the API does not crash the model.</td></tr>
+    <tr><td>Midpoint fix for impossible temperatures</td><td>Keeps all 974 rows and uses only that row's own min/max.</td></tr>
+    <tr><td>Threshold from out-of-fold training predictions</td><td>The test set stays untouched for an honest final estimate.</td></tr>
+    <tr><td>Weather optional in the API and web app</td><td>Weather barely changes predictions; the imputer fills blanks with training values.</td></tr>
+    <tr><td>File-based registry + MLflow</td><td>Simple, transparent versioning with one-line rollback; MLflow adds full experiment history.</td></tr>
+    <tr><td>Release gate before serving</td><td>Six checks catch a wrong model, library mismatch, schema change or changed data.</td></tr>
+  </table>
+</section>
+
+<footer>TNR Train Delay Incident Prediction · 7DATA001W Machine Learning in Practice · architecture &amp; code guide for model version 1.0.0</footer>
+</main>
+</div>
+</body>
+</html>
