@@ -1,6 +1,6 @@
 {
   "model_version": "1.0.0",
-  "created_utc": "2026-12-06T19:40:04+00:00",
+  "created_utc": "2026-12-07T10:07:56+00:00",
   "python": "3.15.2",
   "sklearn": "1.9.1",
   "model_name": "random_forest",
@@ -50,7 +50,7 @@
   ],
   "data_file_md5": "bed377352d1ff0f2ea76c6afe6012f7c",
   "train_rows": 79998,
-  "stage": "notebook 02: GridSearchCV over three model families",
+  "stage": "run_pipeline: GridSearchCV over three model families",
   "selection_rule": "highest mean CV pr_auc (stratified 5-fold)",
   "threshold": 0.31,
   "threshold_rule": "lowest out-of-fold cost (missed incident \u00a32,500, false alarm \u00a3250)",
